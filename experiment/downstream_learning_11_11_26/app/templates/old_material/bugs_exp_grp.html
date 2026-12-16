@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Poisonous Bugs (Luke)</title>
+
+        <!-- Load libraries -->
+        <script src="../static/lib/jquery-3.3.1/jquery.min.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/jspsych.js"></script>
+
+        <!-- Load NivTurk plug-ins -->
+        <script src="../static/js/nivturk-plugins.js" type="text/javascript"></script>
+
+        <!-- Load jsPsych plug-ins -->
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-likert.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-html-keyboard-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-html-slider-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-html-button-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-text.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-instructions.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-canvas-button-response-edited.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-preload.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-html-form.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-fullscreen.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-canvas-keyboard-response.js"></script>
+
+        <!-- Load CSS styles -->
+        <link href="../static/lib/jspsych-7.2.1/css/jspsych.css" rel="stylesheet" type="text/css"></link>
+
+        <!-- Load extra JS scripts -->
+         <script>          
+        /// GLOBAL VARIABLES
+        // Adjust things like starting block/trial numbers, number of trials per block, number of blocks, etc
+        var debug = false; //debugging parameter; changes trials when true
+        var low_quality = false; // do we want a quality rejection?
+
+        var stim_num = 01; //number for selecting the stimulus set (shouldn't need to go higher than 100 for now)
+
+        var subj_num //subj number; should be matched by the stimulus number, but input after. Could just do a or b?
+
+        var discussion_time = 30 * 1000;
+        var trial_num = 1; //starting trial number; equivalently, the bug number
+
+        </script>
+        <script src="../static/js/group_binary_stim.js"></script>
+        <script src="../static/js/insect_draw_resources_v3.js"></script>
+        <script src="../static/js/poison_dist_params_v3.js"></script>
+        <script src="../static/js/intro_instructions_v2.js"></script>
+        <script src="../static/js/experiment_trials_group.js"></script>
+
+        <style> 
+            #footer {
+                position: fixed;
+                height: 50px;
+                bottom: 0px;
+                left: 0px;
+                right: 0px;
+                margin-bottom: 50px;
+            }
+
+            #left {
+                position: fixed;
+                height: 0px;
+                bottom: 0px;
+                left: 50px;
+                right: 0px;
+                margin-bottom: 50px;
+            }
+
+            #left {
+                position: fixed;
+                height: 0px;
+                bottom: 0px;
+                left: 0px;
+                right: 50px;
+                margin-bottom: 50px;
+            }
+        </style>
+
+    </head>
+    <body></body>
+    <script>
+        /*
+        Poisonous Bugs Classification and Signal Detection experiment 1 (10/05/2025)
+        
+        MAIN EXPERIMENT PAGE: JSPSYCH TIMELINE AND GLOBAL VARIABLES
+        */
+
+        // initialize timeline
+        var timeline = []
+        
+        // Initialize jsPsych.
+        var jsPsych = initJsPsych({
+            on_finish: function() {
+                console.log(subj_num, 'experiment_finished')
+                //jsPsych.setProgressBar(1)
+
+                //jsPsych.data.addProperties({subj_num: subj_num, sona_id: sona_id})
+                
+                // new save method
+                // filepath does not seem to work; localSave instantiates a download link and clicks it, so downloads
+                // always go to specified download folder
+                //var filepath = "../nested_data/"
+                var dataname = "S"+subj_num+"_bugs_v2.csv"
+                jsPsych.data.get().localSave('csv', dataname);
+        
+                console.log(subj_num, 'subject_redirected')
+            },
+            //override_safe_mode: true, //shouldn't have an effect on experiment since running online
+            case_sensitive_responses: false,
+            /*
+            show_progress_bar: true,
+            auto_update_progress_bar: false,
+            message_progress_bar: `Trial: ${trial_num} / 60`
+            */
+        });
+
+        //can do something like if this automatically receiving info via URL
+        //var sona_id = jsPsych.data.getURLVariable('sona_id')
+        //var subject_id = jsPsych.data.getURLVariable('PROLIFIC_PID');
+        //var study_id = jsPsych.data.getURLVariable('STUDY_ID');
+        //var session_id = jsPsych.data.getURLVariable('SESSION_ID');
+
+
+        /*
+        console.log("confirm fullscreen:", confirm_fullscreen)
+        console.log(welcome_trial);
+        console.log(instructions_indiv);
+        console.log(single_trial_loop);
+        console.log(end_survey);
+        */
+
+        /// TIMELINE
+        if (debug == false) {
+            timeline.push(preload)
+            timeline.push(ID_screen)
+            timeline.push(confirm_fullscreen);
+            timeline.push(consent_form_loop);
+            timeline.push(welcome_trial);
+            timeline.push(instructions_group);
+            timeline.push(trial_loop_group);
+            timeline.push(survey_timeline);
+        } else {
+            timeline.push(survey_timeline)
+            //timeline.push(test_stimulus); //FOR TESTING
+            //timeline.push(repeat_test_loop); //FOR TESTING
+        }
+
+
+        jsPsych.run(timeline);
+    </script>
+</html>

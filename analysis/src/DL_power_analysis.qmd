@@ -1,0 +1,150 @@
+---
+title: "downstream_power_analysis"
+format: html
+editor: visual
+---
+
+# Simulated Power Analysis: Downstream Learning Study
+
+Luke Sztajnkrycer
+
+12/11/2026
+
+## Setup
+
+```{r load-libraries, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(ggplot2)
+library(gghalves)
+library(rprojroot)
+library(rjson)
+library(ggrepel)
+```
+
+```{r set-paths}
+# configure path variables
+root_path <- rprojroot::find_root(has_dir("src"))
+
+code_path <- file.path(root_path, "src") 
+figs_path <- file.path(root_path, "results", "DL_figs")
+```
+
+## Simulations
+
+The primary hypothesis for the downstream learning study is simple: participants who learn some task in dyads will, on average, perform better on a followup knowledge test than participants who learn on their own.
+
+The main statistical test used for this hypothesis is a frequentist t-test, and accordingly, the power analysis consists of simulating many, many t-tests while varying the number of participants per group. The true effect size is also set beforehand.
+
+All t-tests will compare test performance of individual learners to test performance of group learners, where the test consists of 40 questions that are either answered correctly or incorrectly. Per Siler and Benjamin (2020), we assume a test accuracy of 0.55 for individual learners. We consider four accuracy levels for group learners: 0.58 (3% difference), 0.60 (5% difference), 0.65 (10% difference), and 0.75 (20% difference)
+
+Each effect size will be represented by a different curve, and a dashed vertical line will be placed at the 80% power threshold for each curve. Note that `n_subj` is used to represent the number of simulated subjects in **both** the group and solo conditions. So, the sample size plotted will represent the **per-group** sample size, and the total sample size is effectively double.
+
+```{r simulation-functions}
+
+simOneExperiment <- function(true_indiv = 0.55, true_group, n_subj, test_length = 40) {
+  
+  indiv_accuracy <- rbinom(n = n_subj, size = test_length, prob = true_indiv) / test_length
+  group_accuracy <- rbinom(n = n_subj, size = test_length, prob = true_group) / test_length
+  
+  return(t.test(indiv_accuracy, group_accuracy)$p.value)
+}
+
+simPower2Groups <- function(true_indiv = 0.55, true_group, n_range = seq(50, 200, 10),
+                            alpha = 0.05, reps = 10000) {
+  power <- c()
+  for (n in n_range) {
+    set.seed(n)
+    dist <- replicate(reps,
+            simOneExperiment(true_indiv = true_indiv, true_group = true_group, n_subj = n))
+    power <- append(power, sum(dist < alpha) / reps) #power = proportion of sign. results
+  }
+  
+  power_df <- data.frame(true_group, n_range, power)
+  return(power_df)
+}
+```
+
+```{r run-simulations}
+n_range = seq(20, 200, 10)
+
+true_group_1 <- 0.58
+true_group_2 <- 0.60
+true_group_3 <- 0.65
+true_group_4 <- 0.75
+
+power_1 <- simPower2Groups(true_group = true_group_1, n_range = n_range)
+power_2 <- simPower2Groups(true_group = true_group_2, n_range = n_range)
+power_3 <- simPower2Groups(true_group = true_group_3, n_range = n_range)
+power_4 <- simPower2Groups(true_group = true_group_4, n_range = n_range)
+```
+
+```{r combine-dfs}
+#separate block to avoid re-running sims if df modifications are required
+power_df <- rbind(power_1, power_2, power_3, power_4)
+
+#make group indicators relative, rather than
+power_df <- power_df |>
+  mutate(Group_Advantage = case_when(
+    true_group == 0.58 ~ "3%",
+    true_group == 0.60 ~ "5%",
+    true_group == 0.65 ~ "10%",
+    true_group == 0.75 ~ "20%",
+  ))
+
+#convert group values from string to factors (continuous doesn't work?)
+power_df$Group_Advantage <- factor(power_df$Group_Advantage,
+                                   levels = c("3%", "5%", "10%", "20%"))
+
+
+#identify first n above 80% power
+first_above_80 <- power_df |>
+  filter(power >= 0.8) |>
+  group_by(Group_Advantage) |>
+  summarize(n = n_range[1])
+```
+
+## Plots
+
+```{r plot-parameters}
+#various font sizes for plots
+title_size <- 16
+x_title_size <- 18
+y_title_size <- 16
+x_tick_size_barplot <- 10
+y_tick_size <- 14
+```
+
+```{r power-lineplot}
+
+power_lineplot <- ggplot(power_df, 
+                         aes(x = n_range, y = power, 
+                             color = Group_Advantage, group = Group_Advantage)) +
+  # Geom Layers
+  geom_point(size = 2) +
+  
+  geom_line(linewidth = 0.8) +
+  
+  #vertical line intersecting 80% power for each curve
+  geom_vline(data = first_above_80,
+             aes(xintercept = n, color = Group_Advantage), linetype = "dashed") +
+  
+  # Aesthetic Layers
+  # Additional settings
+  #scale_color_manual(values = color_code) +
+  labs(alt = "Power Analysis for Downstream Learning Study") +
+  #scale_x_continuous(breaks = c(29, 34, 39, 44, 49, 54, 59),
+  #                   limits = c(29, 59)) +
+  scale_y_continuous(breaks = seq(0, 1, 0.2)) +
+  xlab("Sample Size (per condition)") +
+  ylab ("Power (% of sig. reps)") +
+  theme_classic() + 
+  theme(plot.title = element_text(face = "bold", color = "black", size = 22),
+        axis.title.x = element_text(face = "plain", color = "black", size = x_title_size),
+        axis.text.x = element_text(face = "plain", color = "black", size = 16),
+        axis.text.y = element_text(face = "plain", color = "black", size = 16),
+        axis.title.y = element_text(face = "plain",color = "black", size = y_title_size)) +
+  guides(color = guide_legend(title = "Group Advantage"))
+
+power_lineplot
+#ggsave(path = figs_path, filename = "downstream_power_curves.png")
+```

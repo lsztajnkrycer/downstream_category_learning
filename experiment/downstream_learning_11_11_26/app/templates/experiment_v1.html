@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Bird Learning Task</title>
+
+        <!-- Load libraries -->
+        <script src="../static/lib/jquery-3.3.1/jquery.min.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/jspsych.js"></script>
+
+        <!-- Load NivTurk plug-ins -->
+        <script src="../static/js/nivturk-plugins.js" type="text/javascript"></script>
+
+        <!-- Load jsPsych plug-ins -->
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-likert.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-html-keyboard-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-html-slider-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-html-button-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-text.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-likert.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-instructions.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-image-button-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-canvas-button-response-edited.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-preload.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-html-form.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-fullscreen.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-canvas-keyboard-response.js"></script>
+
+        <!-- Load CSS styles -->
+        <link href="../static/lib/jspsych-7.2.1/css/jspsych.css" rel="stylesheet" type="text/css"></link>
+
+        <!-- Load extra JS scripts -->
+
+         <script>          
+        /// GLOBAL VARIABLES
+        // Adjust things like starting block/trial numbers, number of trials per block, number of blocks, etc
+        var debug = false;
+        var low_quality = false; // do we want a quality rejection?
+        var subj_num //record individual so as not to mess with the intro_instructions_v2
+        var stim_num = "indiv"
+        //var sona_id = subj_num //currently just tracking subject number; can change if needed
+        //var trial_num = 1; //starting trial number; equivalently, the bug number
+
+        // Initialize jsPsych.
+        // NOTE: this was previously after the next loading section
+        //initializing it here due to some timeline stuff, but may need to go back
+        var jsPsych = initJsPsych({
+            on_finish: function() {
+                console.log(subj_num, 'experiment_finished')
+                //jsPsych.setProgressBar(1)
+
+                //jsPsych.data.addProperties({subj_num: subj_num, sona_id: sona_id})
+                
+                // new save method
+                // filepath does not seem to work; localSave instantiates a download link and clicks it, so downloads
+                // always go to specified download folder
+                //var filepath = "../nested_data/"
+                var dataname = "S"+subj_num+"_birds.csv"
+                jsPsych.data.get().localSave('csv', dataname);
+        
+                console.log(subj_num, 'subject_redirected')
+            },
+            //override_safe_mode: true, //shouldn't have an effect on experiment since running online
+            case_sensitive_responses: false,
+            /*
+            show_progress_bar: true,
+            auto_update_progress_bar: false,
+            message_progress_bar: `Trial: ${trial_num} / 60`
+            */
+        });
+
+        </script>
+        <script src="../static/js/stimulus_features.js"></script>
+        <script src="../static/js/indiv_trials.js"></script>
+        <script src="../static/js/instructions_v1.js"></script>
+
+        <style> 
+            #footer {
+                position: fixed;
+                height: 50px;
+                bottom: 0px;
+                left: 0px;
+                right: 0px;
+                margin-bottom: 50px;
+            }
+
+            #left {
+                position: fixed;
+                height: 0px;
+                bottom: 0px;
+                left: 50px;
+                right: 0px;
+                margin-bottom: 50px;
+            }
+
+            #left {
+                position: fixed;
+                height: 0px;
+                bottom: 0px;
+                left: 0px;
+                right: 50px;
+                margin-bottom: 50px;
+            }
+
+            .jspsych-content.top-anchored {
+                margin: 0 auto;      /* default is "auto", which centers vertically */
+                padding-top: 150px;   /* adjust to taste */
+            }
+        </style>
+
+    </head>
+    <body></body>
+    <script>
+        /*
+        Downstream learning (Group Learning of Birds) Experiment 1 (11/11/2026)
+        
+        MAIN EXPERIMENT PAGE: JSPSYCH TIMELINE AND GLOBAL VARIABLES
+        */
+
+        // initialize timeline
+        var timeline = []
+
+        /// TIMELINE
+        if (debug == false) { // ACTUAL EXPERIMENT
+            //timeline.push(preload);
+            timeline.push(preload_stim)
+            timeline.push(ID_screen)
+            timeline.push(confirm_fullscreen);
+            timeline.push(consent_form_loop);
+            timeline.push(welcome_trial);
+            timeline.push(instructions_indiv);
+            timeline.push(practice_loop);
+            timeline.push(post_learning_notification);
+            timeline.push(test_loop);
+            timeline.push(end_experiment_timeline);
+        } else { // FOR TESTING
+            //timeline.push(welcome_trial)
+            //timeline.push(instructions_indiv)
+            timeline.push(ID_screen)
+            timeline.push(confirm_fullscreen);
+            //timeline.push(practice_loop)
+            //timeline.push(post_learning_notification);
+            timeline.push(test_loop);
+            timeline.push(end_experiment_timeline)
+            //timeline.push(test_stimulus); //FOR TESTING
+        }
+
+
+        jsPsych.run(timeline);
+    </script>
+</html>

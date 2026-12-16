@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Tree Test (Luke)</title>
+
+        <!-- Load libraries -->
+        <script src="../static/lib/jquery-3.3.1/jquery.min.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/jspsych.js"></script>
+
+        <!-- Load NivTurk plug-ins -->
+        <script src="../static/js/nivturk-plugins.js" type="text/javascript"></script>
+
+        <!-- Load jsPsych plug-ins -->
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-likert.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-html-keyboard-response.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-text.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-instructions.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-canvas-button-response-edited.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-preload.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-survey-html-form.js"></script>
+        <script src="../static/lib/jspsych-7.2.1/plugins/plugin-fullscreen.js"></script>
+
+        <!-- Load extra JS scripts -->
+        <script src="../static/js/decision_tree_resources_exp3.js"></script>
+        <script src="../static/js/node_values_exp3_v1.js"></script>
+
+        <!-- Load CSS styles -->
+        <link href="../static/lib/jspsych-7.2.1/css/jspsych.css" rel="stylesheet" type="text/css"></link>
+        <style> 
+            #footer {
+                position: fixed;
+                height: 50px;
+                bottom: 0px;
+                left: 0px;
+                right: 0px;
+                margin-bottom: 50px;
+            }
+        </style>
+
+    </head>
+    <body></body>
+    <script>
+        //Consequentialism experiment 3 (9/4/2024)
+        //Following the second consequentialism exp (my FYP), we aim to disentangle possible evidence of the Gambler's Fallacy from
+        // possible evidence of the aspiration level theory. In order to do so, we transform the sure outcome node into another chance node.
+        //Subjects choose between 2 chance nodes at DN 2, one safer than the other. We believe subjects will pick the safer/less safe
+        // option after good/bad outcomes at CN1 (respectively) if they adhere to GF, or will be indifferent between the two CN2's 
+        // if they adhere to aspiration levels (possibly a slight lean toward the safer options in both scenarios).
+
+        // Display alert message on back/refresh.
+        // https://developer.mozilla.org/en-US/docs/Web/API/WindowEventHandlers/onbeforeunload
+        /* //May be able to save cancelled data like this if needed.
+        function verify_unload(e){
+            e.preventDefault();
+            (e || window.event).returnValue = null;
+            incomplete_save();  // Saves incomplete data. 
+            return null;
+        };
+        window.addEventListener("beforeunload", verify_unload);
+        */
+
+        // initialize timeline
+        var timeline = []
+
+        // Initialize jsPsych.
+        var jsPsych = initJsPsych({
+            on_finish: function() {
+                console.log(sona_id, 'experiment_finished')
+                //jsPsych.setProgressBar(1)
+
+                //jsPsych.data.addProperties({subj_num: subj_num, sona_id: sona_id})
+                
+                // new save method
+                // filepath does not seem to work; localSave instantiates a download link and clicks it, so downloads
+                // always go to specified download folder
+                //var filepath = "../nested_data/"
+                var dataname = "S"+sona_id+"_csv.csv"
+                jsPsych.data.get().localSave('csv', dataname);
+        
+                console.log(sona_id, 'subject_redirected')
+            },
+            //override_safe_mode: true, //shouldn't have an effect on experiment since running online
+            case_sensitive_responses: false,
+            /*
+            show_progress_bar: true,
+            auto_update_progress_bar: false,
+            message_progress_bar: `Trial: ${trial_num} / 60`
+            */
+        });
+
+
+        /// GLOBAL VARIABLES
+        // Adjust things like starting block/trial numbers, number of trials per block, number of blocks, etc
+
+        var subj_num = 01
+        var sona_id = subj_num //currently just tracking subject number; can change if needed
+        //var subj_stim = subj_0_short
+        var subj_stim = eval(`subj_${subj_num}`)
+
+        var skip_practice = false
+        var debug = false;
+        var reps_per_block = 20 //number of trials per block (20 baseline)
+        var n_blocks = 3 //number of blocks in experiment (3 baseline)
+        var total_trials = reps_per_block * n_blocks
+
+        var example_OVs = new_example; //starting OV; change name and value later
+        var block_num
+        var trial_num = 1; //starting trial number
+        var running_total = 0; // total reward over the course of the experiment, to be updated
+        //var progress = 0; // for manual editing of progress bar
+
+        var low_quality = false; // determines whether subject is rejected or not (if applicable)
+
+        var preload = { //preload images used in the instructions
+            type: jsPsychPreload,
+            images: ["../static/img/whole_tree_exp3.png",
+                     "../static/img/chance_node.png",
+                     "../static/img/chance_choice.png",
+                     "../static/img/decision_node.png",
+                     "../static/img/decision_choice.png",
+                     "../static/img/outcome_node.png",
+                     "../static/img/ON_5.png",
+                     "../static/img/ON_20.png",
+                     "../static/img/reward_node.png",
+                     "../static/img/gthan.png"
+                    ]
+        }
+    
+
+
+        //can do something like if this automatically receiving info via URL
+        //var sona_id = jsPsych.data.getURLVariable('sona_id')
+        //var subject_id = jsPsych.data.getURLVariable('PROLIFIC_PID');
+        //var study_id = jsPsych.data.getURLVariable('STUDY_ID');
+        //var session_id = jsPsych.data.getURLVariable('SESSION_ID');
+
+        /*
+        var test_stimulus = { //function to get screenshots of individual nodes and test things
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                bonus_trial = 35
+                textCycle(canvas=c)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            on_load(params){
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+            },
+            trial_duration: 10000,
+        }
+        timeline.push(test_stimulus)
+        */
+        
+
+        /// Decision Trials and required modules
+        var decision_trial_1 = {
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], debug=debug)
+            },
+            canvas_size: canvas_size, //originally set at [1000, 1000], but this might be better for base/native properties to prevent bottom of screen from clipping
+            button_html: function(data) {
+                var html = []
+                
+                var move_y = (2 * y_move) * scale_amount + 8
+                var chance_x = (x_base - x_move + transcoords[0]) * scale_amount
+                var outcome_x = (x_base + x_move + transcoords[0]) * scale_amount
+
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+chance_x+'px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+outcome_x+'px;">%choice%</button>');
+                return html
+            },
+            choices: ['chance', 'outcome'],
+            data: function() {
+                return {block: block_num, trial: trial_num, type: 'decision', decision_index: '1', stimulus: jsPsych.timelineVariable('block_'+block_num)}
+            },
+            on_finish: function(data) {
+                //create node type variable as chance or outcome based on choice
+                //note that response corresponds to choice, so 0 = left, 1 = right. Thus 0 = chance, 1 = sure choice
+                if (data.response == 1) {
+                    data.node_type = "sure_outcome"
+                    var outcome_level = 0; // check which node was chosen (0 = first node, then 1 = bottom left, ...)
+                    data.outcome_level = outcome_level;
+                    data.payoff = jsPsych.timelineVariable('block_'+block_num)[outcome_level];
+                    //console.log(jsPsych.timelineVariable('block_'+block_num)[outcome_level])
+                    running_total += data.payoff
+                    data.running_total = running_total
+
+                } else {
+                    data.node_type = "chance"
+                    var dir_to_move = jsPsych.randomization.randomInt(0,1); //if 0, next trial moves to D2L, if 1 move to D2R.
+                    data.dir_to_move = dir_to_move;
+                }
+
+            }
+        }
+
+        var intertrial_C1 = { //animation trial depicting movement from D1 to C1
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var {D1_bot, C1_top} = lineto_coords;
+                var line_coords = {C1: [].concat(D1_bot, C1_top)}
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                //Note that the buttons actually shift the size of the screen slightly
+                //These buttons are inserted into the survey and then turned off so that the screen doesn't glitch in this trial
+                //button positions are hard-coded and thus wrong if I change scale from 0.8, but shouldn't matter due to hiding
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            trial_duration: 1000,
+            on_load(params){ //allows buttons to be hidden permenantly
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                repeat = true
+                nofill = true
+            },
+            data: function() { //may be best not to include any sort of data in this trial, since it is included/worked with in the previous one
+                var data = jsPsych.data.get().last(1).values()[0]
+                var dir_to_move = data.dir_to_move
+                return {block: block_num, trial: trial_num, type: 'anim', stimulus: jsPsych.timelineVariable('block_'+block_num), dir_to_move: dir_to_move, running_total: running_total}
+            }
+        }
+
+        var coinflip_trial = { //animated coinflip trial
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var data = jsPsych.data.get().last(2).values()[0] //data from 2 trials ago: decision node
+
+                if (data.node_type == 'chance') { // C1
+                    x_spin = lineto_coords.C1_top[0]
+                    y_spin = lineto_coords.C1_top[1]
+                    var {D1_bot, C1_top} = lineto_coords;
+                    var line_coords = {C1: [].concat(D1_bot, C1_top)}
+
+                    if (data.dir_to_move == 0) { // left; can probs put this outside of other conditionals
+                        L_R = "L"
+                    } else if (data.dir_to_move == 1) { // right
+                        L_R = "R"
+                    }
+                    
+                } else if (data.node_type == 'CLL') { // C2LL
+                    x_spin = lineto_coords.C2LL_top[0]
+                    y_spin = lineto_coords.C2LL_top[1]
+                    var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LL_top} = lineto_coords;
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                        D2L: [].concat(C1_bot, D2L_top), C2LL: [].concat(D2L_bot, C2LL_top)}
+
+                    if (data.dir_to_move == 0) { // left
+                        L_R = "L"
+                    } else if (data.dir_to_move == 1) { // right
+                        L_R = "R"
+                    }
+
+                } else if (data.node_type == 'CLR') { // C2LR
+                    x_spin = lineto_coords.C2LR_top[0]
+                    y_spin = lineto_coords.C2LR_top[1]
+                    var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LR_top} = lineto_coords;
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                        D2L: [].concat(C1_bot, D2L_top), C2LR: [].concat(D2L_bot, C2LR_top)}
+
+                    if (data.dir_to_move == 0) { // left
+                        L_R = "L"
+                    } else if (data.dir_to_move == 1) { // right
+                        L_R = "R"
+                    }
+
+                } else if (data.node_type == 'CRL') { // C2RL
+                    x_spin = lineto_coords.C2RL_top[0]
+                    y_spin = lineto_coords.C2RL_top[1]
+                    var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RL_top} = lineto_coords;
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                        D2R: [].concat(C1_bot, D2R_top), C2RL: [].concat(D2R_bot, C2RL_top)}
+
+                    if (data.dir_to_move == 0) { // left
+                        L_R = "L"
+                    } else if (data.dir_to_move == 1) { // right
+                        L_R = "R"
+                    }
+
+                } else if (data.node_type == 'CRR') { // C2RR
+                    x_spin = lineto_coords.C2RR_top[0]
+                    y_spin = lineto_coords.C2RR_top[1]
+                    var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RR_top} = lineto_coords;
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                        D2R: [].concat(C1_bot, D2R_top), C2RR: [].concat(D2R_bot, C2RR_top)}
+
+                    if (data.dir_to_move == 0) { // left
+                        L_R = "L"
+                    } else if (data.dir_to_move == 1) { // right
+                        L_R = "R"
+                    }
+                }
+
+
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI_nodrawlines(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+                init_coinSpin(canvas=c)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                //Note that the buttons actually shift the size of the screen slightly
+                //These buttons are inserted into the survey and then turned off so that the screen doesn't glitch in this trial
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            trial_duration: 2500, //coinSpin currently has a duration of 1600
+            on_load(params){ //allows buttons to be hidden permenantly
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+            },
+            data: function() { //may be best not to include any sort of data in this trial, since it is included/worked with in the previous one
+                var data = jsPsych.data.get().last(2).values()[0]
+                var dir_to_move = data.dir_to_move
+                var outcome_level = data.outcome_level
+                var payoff = data.payoff
+                var decision_index = data.decision_index
+                var node_type = data.node_type
+                return {block: block_num, trial: trial_num, type: 'anim', 
+                        stimulus: jsPsych.timelineVariable('block_'+block_num), 
+                        dir_to_move: dir_to_move, outcome_level: outcome_level,  
+                        payoff: payoff, running_total: running_total, 
+                        node_type: node_type, decision_index: decision_index}
+            },
+        }
+
+        //probably more code efficient to have a single conditional for 2 separate trials than a single trial with ~5 separate conditionals
+        //This is the decision trial (2) defined for a move left at chance node 1
+
+        // DECISION 2L
+        var decision_trial_2L = { // decision trial if random chance takes participant to LEFT set of nodes
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                //2 ways to take object subsets:
+                //1: var line_coords = (({ D1_bot, C1_top }) => ({ D1_bot, C1_top }))(lineto_coords)
+                //2: var {D1_bot, C1_top} = lineto_coords
+                // var line_coords = {D1_bot, C1_top}
+
+                // choosing method 1 for now since it is 1 line, albeit slightly longer
+                
+                //To trace a line to the left D2, we require a line from D1_bot to C1_top, and C1_bot to D2L_top
+                var {D1_bot, C1_top, C1_bot, D2L_top} = lineto_coords
+                var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top)} //index of dictionary will be the endpoint. i.e. first line ends at C1, second at D2L
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) { //will have to make this conditional; if take ON1, will have to display no buttons for a bit
+                // may need to put button parameters in global options
+                var html = []
+
+                //now 2 chance nodes (chance_xR replaces the sure outcome node)
+                var move_y = (y_end) * scale_amount + 8
+                var chance_xL = (x_left - thirdline_x_move + transcoords[0]) * scale_amount
+                var chance_xR = (x_left + thirdline_x_move + transcoords[0]) * scale_amount
+
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+chance_xL+'px;">%choice%</button>');
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+chance_xR+'px;">%choice%</button>');
+                return html
+            },
+            choices: ['CLL', 'CLR'],
+            data: function() {
+                return {block: block_num, trial: trial_num, type: 'decision', decision_index: '2L', stimulus: jsPsych.timelineVariable('block_'+block_num)}
+            },
+            on_load(params){ //allows buttons to be hidden for the first 1200 ms while animation is playing
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                setTimeout(function() {
+                button.style.visibility = "visible";
+                }, 1200); //possibly reduce to 1000 or less
+            },
+            on_finish: function(data) {
+                //create node type variable as chance or outcome based on choice
+                //note that response corresponds to choice, so 0 = left, 1 = right.
+                var dir_to_move = jsPsych.randomization.randomInt(0,1);
+                data.dir_to_move = dir_to_move;
+
+                if (data.response == 1) { //right chance node
+                    data.node_type = "CLR";
+                    
+                    var outcome_level = 3 + dir_to_move //3 if left, 4 if right
+                    data.outcome_level = outcome_level;
+                    data.payoff = jsPsych.timelineVariable('block_'+block_num)[outcome_level];
+
+                    running_total += data.payoff
+                    data.running_total = running_total
+
+                } else { //left chance node
+                    data.node_type = "CLL";
+
+                    var outcome_level = 1 + dir_to_move //1 if left, 2 if right
+                    data.outcome_level = outcome_level
+                    data.payoff = jsPsych.timelineVariable('block_'+block_num)[outcome_level]
+
+                    running_total += data.payoff
+                    data.running_total = running_total
+                }
+
+            }
+        }
+
+        //CHANCE 2LL
+        var intertrial_2LL = { //animation trial for going from D2L to C2LL
+            //interestingly, we should be able to nest this in with the conditional 2L trial
+            //to avoid unnecessarily complicated code
+            //to do this, we will have to nest this within its own conditional trial to prevent it from overriding sure choices at D2
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LL_top} = lineto_coords
+                var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                    D2L: [].concat(C1_bot, D2L_top), C2LL: [].concat(D2L_bot, C2LL_top)}
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                //Note that the buttons actually shift the size of the screen slightly
+                //These buttons are inserted into the survey and then turned off so that the screen doesn't glitch in this trial
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            trial_duration: 1000,
+            on_load(params){ //allows buttons to be hidden permenantly
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                repeat = true
+                nofill = true
+            },
+            data: function() { //may be best not to include any sort of data in this trial, since it is included/worked with in the previous one
+                var data = jsPsych.data.get().last(1).values()[0]
+                var dir_to_move = data.dir_to_move
+                return {block: block_num, trial: trial_num, type: 'anim', stimulus: jsPsych.timelineVariable('block_'+block_num), dir_to_move: dir_to_move, running_total: running_total}
+            }
+        }
+
+        var conditional_C2LL = {
+            timeline: [intertrial_2LL, coinflip_trial],
+            conditional_function: function() {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.node_type == "CLL") {
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+        //CHANCE 2LR
+        var intertrial_2LR = { //animation trial for going from D2L to C2LR
+            //interestingly, we should be able to nest this in with the conditional 2L trial
+            //to avoid unnecessarily complicated code
+            //to do this, we will have to nest this within its own conditional trial to prevent it from overriding sure choices at D2
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LR_top} = lineto_coords
+                var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                    D2L: [].concat(C1_bot, D2L_top), C2LR: [].concat(D2L_bot, C2LR_top)}
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                //Note that the buttons actually shift the size of the screen slightly
+                //These buttons are inserted into the survey and then turned off so that the screen doesn't glitch in this trial
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            trial_duration: 1000,
+            on_load(params){ //allows buttons to be hidden permenantly
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                repeat = true
+                nofill = true
+            },
+            data: function() { //may be best not to include any sort of data in this trial, since it is included/worked with in the previous one
+                var data = jsPsych.data.get().last(1).values()[0]
+                var dir_to_move = data.dir_to_move
+                return {block: block_num, trial: trial_num, type: 'anim', stimulus: jsPsych.timelineVariable('block_'+block_num), dir_to_move: dir_to_move, running_total: running_total}
+            }
+        }
+
+        var conditional_C2LR = {
+            timeline: [intertrial_2LR, coinflip_trial],
+            conditional_function: function() {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.node_type == "CLR") {
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+        var conditional_decision_2L = { //move this
+            timeline: [intertrial_C1, coinflip_trial, decision_trial_2L, conditional_C2LL, conditional_C2LR],
+            conditional_function: function() {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if ((data.dir_to_move == 0) && (data.decision_index == '1')) { //may need to begin with "data.node_type==chance" to avoid undefined errors
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+
+        //DECISION 2R
+        var decision_trial_2R = { // decision trial if random chance takes participant to RIGHT set of nodes
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {                
+                //To trace a line to the right D2, we require a line from D1_bot to C1_top, and C1_bot to D2R_top
+                //index of dictionary will be the endpoint. i.e. first line ends at C1, second at D2R.
+                
+                var {D1_bot, C1_top, C1_bot, D2R_top} = lineto_coords
+                var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top)}
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size, 
+            button_html: function(data) { //will have to make this conditional; if take ON1, will have to display no buttons for a bit
+                // may need to put button parameters in global options
+
+                //MAY NEED RECALCULATION
+                var move_y = (y_end) * scale_amount + 8 //ON6 is drawn at (y_end+40)*0.8, so we move up 40 (draw from top, not middle) and add 8 for adjustment
+                var chance_xL = (x_right - thirdline_x_move + transcoords[0]) * scale_amount
+                var chance_xR = (x_right + thirdline_x_move + transcoords[0]) * scale_amount
+
+                var html = []
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+chance_xL+'px;">%choice%</button>');
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+chance_xR+'px;">%choice%</button>');
+                return html
+            },
+            choices: ['CRL', 'CRR'],
+            data: function() {
+                return {block: block_num, trial: trial_num, type: 'decision', decision_index: '2R', stimulus: jsPsych.timelineVariable('block_'+block_num)}
+            },
+            on_load(params){ //allows buttons to be hidden for the first 1200 ms while animation is playing
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                setTimeout(function() {
+                button.style.visibility = "visible";
+                }, 1200); //possibly reduce to 1000 or less
+            },
+            on_finish: function(data) {
+                //create node type variable as chance or outcome based on choice
+                //note that response corresponds to choice, so 0 = left, 1 = right. Thus 0 = chance, 1 = sure choice
+                var dir_to_move = jsPsych.randomization.randomInt(0,1); //0 = left, 1 = right
+                data.dir_to_move = dir_to_move;
+
+                if (data.response == 1) { //right node on right side: RR
+                    data.node_type = "CRR"
+
+                    var outcome_level = 7 + dir_to_move //7 if left, 8 if right
+                    data.outcome_level = outcome_level
+                    data.payoff = jsPsych.timelineVariable('block_'+block_num)[outcome_level]
+
+                    running_total += data.payoff
+                    data.running_total = running_total
+
+                } else { //left node on right side: RL
+                    data.node_type = "CRL"
+
+                    var outcome_level = 5 + dir_to_move //5 if left, 6 if right
+                    data.outcome_level = outcome_level
+                    data.payoff = jsPsych.timelineVariable('block_'+block_num)[outcome_level]
+
+                    running_total += data.payoff
+                    data.running_total = running_total
+                }
+
+            }
+        }
+
+
+        //CHANCE 2RR
+        var intertrial_2RL = { //animation trial for going from D2L to C2RL
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RL_top} = lineto_coords
+                var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                    D2R: [].concat(C1_bot, D2R_top), C2RL: [].concat(D2R_bot, C2RL_top)}
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                //Note that the buttons actually shift the size of the screen slightly
+                //These buttons are inserted into the survey and then turned off so that the screen doesn't glitch in this trial
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            trial_duration: 1000,
+            on_load(params){ //allows buttons to be hidden permenantly
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                repeat = true
+                nofill = true
+            },
+            data: function() { //may be best not to include any sort of data in this trial, since it is included/worked with in the previous one
+                var data = jsPsych.data.get().last(1).values()[0]
+                var dir_to_move = data.dir_to_move
+                return {block: block_num, trial: trial_num, type: 'anim', stimulus: jsPsych.timelineVariable('block_'+block_num), dir_to_move: dir_to_move, running_total: running_total}
+            }
+        }
+
+        var conditional_C2RL = {
+            timeline: [intertrial_2RL, coinflip_trial],
+            conditional_function: function() {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.node_type == "CRL") {
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+
+        //CHANCE 2RR
+        var intertrial_2RR = { //animation trial for going from D2L to C2L
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RR_top} = lineto_coords
+                var line_coords = {C1: [].concat(D1_bot, C1_top), 
+                    D2R: [].concat(C1_bot, D2R_top), C2RR: [].concat(D2R_bot, C2RR_top)}
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                //Note that the buttons actually shift the size of the screen slightly
+                //These buttons are inserted into the survey and then turned off so that the screen doesn't glitch in this trial
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            trial_duration: 1000,
+            on_load(params){ //allows buttons to be hidden permenantly
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                repeat = true
+                nofill = true
+            },
+            data: function() { //may be best not to include any sort of data in this trial, since it is included/worked with in the previous one
+                var data = jsPsych.data.get().last(1).values()[0]
+                var dir_to_move = data.dir_to_move
+                return {block: block_num, trial: trial_num, type: 'anim', stimulus: jsPsych.timelineVariable('block_'+block_num), dir_to_move: dir_to_move, running_total: running_total}
+            }
+        }
+
+        var conditional_C2RR = {
+            timeline: [intertrial_2RR, coinflip_trial],
+            conditional_function: function() {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.node_type == "CRR") {
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+
+        var conditional_decision_2R = {
+            timeline: [intertrial_C1, coinflip_trial, decision_trial_2R, conditional_C2RL, conditional_C2RR],
+            conditional_function: function() {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if ((data.dir_to_move == 1) && (data.decision_index == '1')) {
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+
+        var final_outcome_trial = { // outcome trace for decision made at D2; purely visual (delay>=trial_duration?)
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {                
+                //To trace a line to the right D2, we require a line from D1_bot to C1_top, and C1_bot to D2R_top
+                //index of dictionary will be the endpoint. i.e. first line ends at C1, second at D2R.
+                var data = jsPsych.data.get().last(1).values()[0]
+
+
+                if (data.node_type == "sure_outcome") { //sure outcome: only at DN1 now.
+                    if (data.decision_index == "1") {
+                        var {D1_bot, O0_top} = lineto_coords;
+                        var line_coords = {O0: [].concat(D1_bot, O0_top)};
+                    }
+
+                } else if (data.node_type == "CLL") { // All other ON are chance-based
+                    if (data.dir_to_move == 0) {
+                        var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LL_top, C2LL_bot, O1_top} = lineto_coords;
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top), 
+                                            C2LL: [].concat(D2L_bot, C2LL_top), O1: [].concat(C2LL_bot, O1_top)}
+                    } else if (data.dir_to_move == 1) {
+                        var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LL_top, C2LL_bot, O2_top} = lineto_coords;
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top), 
+                                            C2LL: [].concat(D2L_bot, C2LL_top), O2: [].concat(C2LL_bot, O2_top)}
+                    }
+
+                } else if (data.node_type == "CLR") {
+                    if (data.dir_to_move == 0) {
+                        var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LR_top, C2LR_bot, O3_top} = lineto_coords;
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top), 
+                                            C2LR: [].concat(D2L_bot, C2LR_top), O3: [].concat(C2LR_bot, O3_top)}
+                    } else if (data.dir_to_move == 1) {
+                        var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2LR_top, C2LR_bot, O4_top} = lineto_coords;
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top), 
+                                            C2LR: [].concat(D2L_bot, C2LR_top), O4: [].concat(C2LR_bot, O4_top)}
+                    }
+                
+                } else if (data.node_type == "CRL") {
+                    if (data.dir_to_move == 0) {
+                        var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RL_top, C2RL_bot, O5_top} = lineto_coords
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top), 
+                                            C2RL: [].concat(D2R_bot, C2RL_top), O5: [].concat(C2RL_bot, O5_top)}
+                    } else if (data.dir_to_move == 1) {
+                        var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RL_top, C2RL_bot, O6_top} = lineto_coords
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top), 
+                                            C2RL: [].concat(D2R_bot, C2RL_top), O6: [].concat(C2RL_bot, O6_top)}
+                    }
+
+                } else if (data.node_type == "CRR") {
+                    if (data.dir_to_move == 0) {
+                        var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RR_top, C2RR_bot, O7_top} = lineto_coords
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top), 
+                                            C2RR: [].concat(D2R_bot, C2RR_top), O7: [].concat(C2RR_bot, O7_top)}
+                    } else if (data.dir_to_move == 1) {
+                        var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2RR_top, C2RR_bot, O8_top} = lineto_coords
+                        var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top), 
+                                            C2RR: [].concat(D2R_bot, C2RR_top), O8: [].concat(C2RR_bot, O8_top)}
+                    }
+                }
+
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) {
+                var html = []
+                //Note that the buttons actually shift the size of the screen slightly
+                //These buttons are inserted into the survey and then turned off so that the screen doesn't glitch in this trial
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+
+                //console.log(html)
+                return html
+            },
+            choices: ['none', 'none'],
+            trial_duration: 2000, //2 sec for now...
+            on_load(params){ //allows buttons to be hidden permenantly
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+            },
+            data: function() { //may be best not to include any sort of data in this trial, since it is included/worked with in the previous one
+                var data = jsPsych.data.get().last(1).values()[0]
+                var outcome_level = data.outcome_level
+                var payoff = data.payoff
+
+                var stim = data.stimulus
+                var base_pay = stim[0]
+                var pay_var = ((stim[5] + stim[6])/2) - stim[0] //calculate pay var since all DN2s are gambles
+                return {block: block_num, trial: trial_num, type: 'final_outcome', 
+                stimulus: stim, outcome_level: outcome_level,
+                base_pay: base_pay, pay_var: pay_var, payoff: payoff, 
+                running_total: running_total}
+            }
+        }
+
+        var reward_screen = { // reward screen for showing points earned and total points, before continuing to next tree
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var data = jsPsych.data.get().last(1).values()[0]
+                var outcome_level = data.outcome_level
+                var payoff = data.payoff
+
+                var msg = `
+                <p> Congratulations, you have won ${payoff} points! <p>
+                <p> You now have a total of ${running_total} points. <p>
+
+                <p id="footer"> Press any key to continue to the next tree </p>
+                `
+                return msg
+            },
+            //post_trial_gap: 500, //2000 felt too long, 500 may be too short.
+            on_finish: function() {
+                trial_num += 1
+            }
+        }
+
+
+        var block_start = {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var block = block_num
+
+                stimulus = `
+                    <h1 style="font-size:60px; text-align:center"> Block ${block} </h1>
+                    <p id="footer">Press any key to continue.</p>
+                    `
+                return stimulus
+            },
+        }
+
+
+        var interval_array = [] //to collect intervals for later cancelling
+        var break_trial = {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: `
+                <p> Great job on the last section! 
+                    You may now take a break before the experiment proceeds to the next section. 
+                    Feel free to get up and stretch, and press any button to continue when you are ready. </p>
+                <p id="footer"> Press any key to continue </p>
+                `,
+        }
+
+        var conditional_break_trial = { //don't display break on final block, go to end instead.
+            timeline: [break_trial],
+            conditional_function: function() {
+                if (block_num != n_blocks) {
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+
+        /// welcome, instructions, and demo
+
+        /*
+        var confirm_load = { // screen to ensure the experiment has loaded properly and the proper subject number has been chosen
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: `<h1 style="font-size:20px; color:blue; text-align:center"> Experiment Loaded </h1>
+                <h1 style="font-size:20px; color:blue; text-align:center"> ID = ${subj_num} </h1>
+                <p id="footer">Press any key to continue.</p>
+                `,
+        };
+        */
+        
+        var confirm_fullscreen = {
+            type: jsPsychFullscreen,
+            message: `
+            <h1 style="font-size:20px; color:blue; text-align:center"> Experiment Loaded </h1>
+                <h1 style="font-size:20px; color:blue; text-align:center"> ID = ${subj_num} </h1>
+            `,
+            fullscreen_mode: true
+        }
+
+        var consent_form = {
+            type: jsPsychSurveyHtmlForm,
+            preamble: `
+            <h1 style="font-size:20px; text-align:center; margin-bottom:25px"> Cognitive Processes in Decision Making </h1>
+            <p> You are being asked to participate in a voluntary research study. 
+                The purpose of this study is to investigate how people make decisions. 
+                Participating in this study will involve judging stimuli and making choices between alternatives. 
+                Your participation will last up to 50 minutes. 
+                There are no risks related to this research, other than those encountered in daily life. 
+                There are no direct benefits related to participating in this research, except for the credit you will earn. 
+                The alternative to participating in this study is to earn credit 
+                through other research participation or by alternative assignments. </p>
+
+
+            <p style="margin-bottom:50px;"> This research is conducted by the Psychology Department at the 
+                University of Illinois under the direction of Dr. Jared Hotaling. </p>
+
+
+            <p><strong> Why am I being asked? </strong></p>
+            <p> You are being asked to be a participant in a research study about decision making. 
+                The purpose of this research is to investigate how people make decisions. 
+                Approximately 1,000 participants will be involved in this 
+                research at the University of Illinois at Urbana-Champaign. </p>
+            <p style="margin-bottom:50px;"> Your participation in this research is voluntary. 
+                Your decision whether or not to participate will not affect your current or future 
+                dealings with the University of Illinois at Urbana-Champaign. If you decide to participate, 
+                you are free to withdraw at any time without affecting that relationship. </p>
+
+
+            <p><strong> What procedures are involved? </strong> </p>
+            <p style="margin-bottom:50px;"> You will view a series of stimuli representing choice alternatives. 
+                These stimuli may be accompanied by text describing their features and/or outcomes. 
+                You will be asked to indicate your feelings and preferences about the alternatives by 
+                making a choice or providing a preference rating. </p>
+
+
+            <p><strong> What are the potential risks and discomforts? </strong></p>
+            <p style="margin-bottom:50px;"> There are no risks, beyond those encountered in daily life, 
+                associated with participating in this study. </p>
+
+
+            <p><strong> Are there benefits to participating in the research? </strong> </p>
+            <p style="margin-bottom:50px;"> By participating in this study, you will contribute to the 
+                advancement of cognitive science research. </p>
+
+            <p><strong> What other options are there? </strong> </p>
+            <p style="margin-bottom:50px;"> You have the option to not participate in this study. 
+                You also have the option to earn credit through other 
+                research participation or by alternative assignments. </p>
+
+
+            <p><strong> Will my study-related information be kept confidential? </strong> </p>
+            <p style="margin-bottom:50px;"> We will use all reasonable efforts to keep your personal 
+                information confidential, but we cannot guarantee absolute confidentiality. 
+                When this research is discussed or published, no one will know that you were in the study. 
+                But, when required by law or university policy, identifying information 
+                (including your signed consent form) may be seen or copied by: 
+                a) The Institutional Review Board that approves research studies; 
+                b) The Office for Protection of Research Subjects and other university departments that 
+                oversee human subjects research; 
+                c) University and state auditors responsible for oversight of research. </p>
+
+            
+            <p><strong> Compensation </strong></p>
+            <p style="margin-bottom:50px;"> You will receive 0.5 credits for participating in this study.
+                If you withdraw before completing the experiment, you may not receive credit. </p>
+
+
+            <p><strong> Will I be paid for my participation in this research? </strong></p>
+            <p style="margin-bottom:50px;"> You may receive a small payment, up to $5, 
+                depending on your performance in the experiment. There is no guarantee that you
+                will receive this payment. </p>
+
+            
+            <p><strong> Can I withdraw or be removed from the study? </strong> </p>
+            <p style="margin-bottom:50px;"> If you decide to participate, you are 
+                free to withdraw your consent and discontinue participation at any time. 
+                The researchers also have the right to stop your participation in this 
+                study without your consent if they believe it is in your best interests.
+                If you choose to withdraw, you will not receive credit for this study. </p>
+
+
+            <p><strong> Will data collected from me be used for any other research? </strong> </p>
+            <p style="margin-bottom:50px;"> Your de-identified information 
+                could be used for future research without additional informed consent. </p>
+
+
+            <p><strong> Who should I contact if I have questions? </strong></p>
+            <p style="margin-bottom:50px;"> Contact Dr. Jared Hotaling at 217-333-5178 
+                or hotaling@illinois.edu if you have any questions about this study or your part in it, 
+                or if you have concerns or complaints about the research. </p>
+
+
+            <p><strong> What are my rights as a research subject? </strong></p>
+            <p style="margin-bottom:50px;"> If you have any questions about your rights as a research subject, 
+                including concerns, complaints, or to offer input, 
+                you may call the Office for the Protection of Research Subjects (OPRS) at 217-333-2670 or 
+                e-mail OPRS at irb@illinois.edu. 
+                If you would like to complete a brief survey to provide OPRS feedback about your 
+                experiences as a research participant, please follow the link here or through a 
+                link on the OPRS website: https://oprs.research.illinois.edu/. 
+                You will have the option to provide feedback or concerns anonymously or 
+                you may provide your name and contact information for follow-up purposes. </p>
+
+
+            <p style="margin-bottom:100px;"> <strong> If you consent to take part in this experiment, 
+                please <strong> check the box below </strong> and notify the RA that you would like to
+                continue to the main experiment. </strong> </p>
+            `,
+            html: `
+            <input type="checkbox" id="consent_check" name="consent_check" value="consent">
+            <label for="consent_check" style="color:blue"> I have read the above information. 
+                I have been given an opportunity to ask questions and my questions have been answered to my satisfaction. 
+                I agree to participate in this research. 
+                I will be given a copy of this signed and dated form. </label><br><br>
+            `
+        }
+
+        var consent_form_loop = { //loops consent form with alert unless (until) subject checks the checkbox
+            timeline: [consent_form],
+            loop_function: function(data) {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.response['consent_check'] != "consent") {
+                    alert('You attempted to continue to the experiment without checking the consent form. \n\n' +
+                    'Please read the blue text and then check the box to the left prior to clicking on the continue button.')
+                    return true
+                } else {
+                    console.log('checked consent form')
+                    return false
+                }
+            }
+        }
+
+        //var sona_id
+        /* //disable for now; probably not needed but check with Jared
+        var welcome_trial = {
+            type: jsPsychSurveyText,
+            preamble: `<h1 style="font-size:20px; color:blue; text-align:center"> Welcome to the experiment! </h1>
+                <p> The next few pages contain instructions as well as an example of the task you
+                    will be completing. Please make sure you understand them before continuing to the next section.</p>
+                `,
+            questions: [
+                {prompt: 'Please enter your sona ID to continue', name: 'sona_id', rows: 1, required: true}
+            ],
+            on_finish: function(data) {
+                sona_id = data.response.sona_id
+                console.log(sona_id, 'Pass welcome trial')
+            }
+        };
+        */
+
+
+        var welcome_trial = {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: `<h1 style="font-size:20px; color:blue; text-align:center"> Welcome to the experiment! </h1>
+                <p> The next few pages contain instructions as well as an example of the task you
+                    will be completing. Please make sure you understand them before continuing to the next section.</p>
+                <p id="footer">Press any key to continue.</p>
+                `,
+            on_finish: function() {
+                console.log(sona_id, 'Pass welcome trial')
+            }
+        };
+
+        //instruction changes
+        /*p1: There is a catch -> The number of points you will receive will depend on your choices, but can also be 
+        affected by random chance events
+        Also mention there is a reward/bonus payment based on performance either here or at welcome screen
+
+        outcome node page: a node worth 20 is <green> better than </green> a node worth 5 (frame positively)
+
+        Both changes implemented - delete if nothing more
+        */
+
+        var intro_instructions = { //possibly remove 3rd line first page
+            type: jsPsychInstructions,
+            pages: [`
+                <h1> Instructions </h1>
+                <p>In this experiment, you will encounter some decision trees</p>
+                <p>Each tree will have a set of points you can win. 
+                    Your goal is to win as many points as you can. </p>
+                <p style="margin-bottom:50px;">There is a catch: the number of points you receive will depend on your choices,
+                    but can also be affected by random chance events. </p>
+                <p> In addition to your normal credit assignment, you may receive a 
+                    <strong>bonus payment </strong>at the end of the experiment
+                    based on your performance.
+                <p style="margin-bottom:25px;"> The next page includes some information about 
+                    these decision trees. You can switch between pages with the left and right 
+                    arrow keys or by clicking on the arrows below. </p>
+            `,
+            `
+                <p> Below is an example of a decision tree that you might encounter during the experiment. </p>
+                <img src="../static/img/whole_tree_exp3.png"></img>
+                <p style="margin-bottom:25px;"> You will notice that there are a few different objects attached to the tree.
+                    The next few pages will inform you about the purpose of each object. </p>
+            `,
+            `
+                <img src="../static/img/decision_node.png"></img>
+                <p> Blue squares, like the one shown above, are called <strong> Decision Nodes. </strong>
+                    They are labeled with a "D" for decision. </p>
+                <p> At a decision node, you will make a choice between the two options beneath it, 
+                    which have <span style="color:#20B2AA;"> green circles </span> around them. In the example below, you would have to choose between
+                    a "Chance Node" labeled "C1" on the left or a sure reward of 34 points on the right. </p>
+                <img src="../static/img/decision_choice.png"></img>
+                <p id="margin-bottom:50px;"> Continue to learn more about Chance and Reward nodes </p>
+            `,
+            `
+                <img src="../static/img/chance_node.png"></img>
+                <p> Yellow circles, like the one shown above, are called <strong> Chance Nodes. </strong>
+                    They are labeled with a "C" for chance. </p>
+                <p> Selecting a chance node will flip a coin and cause one of the two nodes following 
+                    it to be selected randomly. <strong> The coin is fair, 
+                    so the chance of either node being selected is 50%. </strong>
+                <p> In the example below, selecting the chance node flips a coin, giving you a 50% chance
+                    of moving left and obtaining 4 points or a 50% chance of moving right and
+                    obtaining 54 points. </p>
+                <img src="../static/img/chance_choice.png"></img>
+                <p id="margin-bottom:75px;"> Continue to learn about Reward nodes </p>
+            `,
+            `
+                <img src="../static/img/ON_20.png"></img>
+                <p> Black circles, like the one shown above, are called <strong> Reward Nodes. </strong>
+                    They are labeled with a numeric value depicting their reward. </p>
+                <p> At a reward node, you will receive the number of points depicted on the node. </p>
+                <p> Remember that your goal is to <strong>win the most points you can. </strong>
+                    So, for instance, a reward node worth 20 points is 
+                    <span style="color:green"> better </span> than a reward node worth 5 points. </p>
+                <img src="../static/img/ON_20.png"></img> <img src="../static/img/gthan.png"> </img> <img src="../static/img/ON_5.png"></img>
+                <p id="margin-bottom:75px;"> If you understand all the instructions above, press "Next" 
+                    to continue to a practice session. </p>
+            `
+        ],
+            show_clickable_nav: true,
+            post_trial_gap: 0
+        };
+
+        var demo_intro = {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var msg = `
+                <p> You will now complete a guided demonstration to familiarize yourself with a whole decision tree </p>
+                <p> This demo will not count towards the total points you receive. Just follow along
+                    with the instructions provided at the bottom of the next few pages. </p>
+
+                <p id="footer"> Press any key to continue </p>
+            `
+            return msg
+            },
+            post_trial_gap: 500
+        }
+
+        // demo decision trials
+        var demo_DN_1_ON = {
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var values = jsPsych.timelineVariable('block_'+block_num)
+                drawDT_CI(canvas=c, OVs=values, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], debug=debug)
+            },
+            canvas_size: canvas_size,
+            prompt: `<p> You begin at the top of the tree, at D1. </p>
+                <p> Here, you may choose between taking a chance to make further decisions by
+                    clicking on the <span style="color:#20B2AA;">highlighted</span> C1 node, 
+                    or receiving a sure reward of ${example_OVs[0]} by clicking on the 
+                    <span style="color:#20B2AA;">highlighted</span> reward node containing the number 34 . </p>
+                    <p> <strong> For this example, select the reward node to receive a sure reward. </strong> </p>
+                `,
+            button_html: function(data) {
+                var html = []
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>');
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+
+                //console.log(html)
+                return html
+            },
+            choices: ['chance', 'outcome'],
+            data: function() {
+                return {block: "demo", type: 'decision', decision_index: '1', stimulus: example_OVs}
+            },
+            on_finish: function(data) {
+                //create node type variable as chance or outcome based on choice
+                //note that response corresponds to choice, so 0 = left, 1 = right. Thus 0 = chance, 1 = sure choice
+                if (data.response == 1) {
+                    data.node_type = "sure_outcome"
+                    var outcome_level = 0; // check which node was chosen (0 = first node, then 1 = bottom left, ...)
+                    data.outcome_level = outcome_level;
+                } else {
+                    data.node_type = "chance"
+                }
+            }
+        }
+        
+        var loop_demo_DN_ON = {
+            timeline: [demo_DN_1_ON],
+            loop_function: function(data) {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.node_type == "chance") {
+                    alert('You clicked on the chance node instead of the reward node. ' +
+                    'Please try this again, and click on the reward node.')
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+
+        var demo_reward_1 = { // reward screen for showing points earned and total points, before continuing to next tree
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var msg = `
+                <p> Good Job! You won ${example_OVs[0]} points! </p>
+
+                <p id="footer"> Press any key to continue to the rest of the practice </p>
+            `
+            return msg
+            },
+            post_trial_gap: 0
+        }
+
+
+        var demo_DN_1_CN = {
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                drawDT_CI(canvas=c, OVs=example_OVs, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], debug=debug)
+            },
+            canvas_size: canvas_size,
+            prompt: `<p> Before, if you had instead clicked on the chance node, you would be sent to one of two
+                            other decision nodes. Note that the reward values offered by the left decision node (D2) tend to be
+                            slightly lower than the values offered by the right decision node (D3). In the actual experiment,
+                            you should think about this when choosing between a reward node and a chance node. </p>
+                    <p> <strong> For this example, select the <span style="color:GoldenRod;">
+                         chance node </span> to flip a coin and move to the next set of decision nodes. </strong> </p>
+                `,
+            button_html: function(data) {
+                var html = []
+
+                var move_y = (2 * y_move) * scale_amount + 8
+                var chance_x = (x_base - x_move + transcoords[0]) * scale_amount
+                var outcome_x = (x_base + x_move + transcoords[0]) * scale_amount
+
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+chance_x+'px;">%choice%</button>');
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+outcome_x+'px;">%choice%</button>');
+                return html
+            },
+            choices: ['chance', 'outcome'],
+            data: function() {
+                return {block: "demo", type: 'decision', decision_index: '1', stimulus: example_OVs}
+            },
+            on_finish: function(data) {
+                //create node type variable as chance or outcome based on choice
+                //note that response corresponds to choice, so 0 = left, 1 = right. Thus 0 = chance, 1 = sure choice
+                if (data.response == 1) {
+                    data.node_type = "sure_outcome"
+                    var outcome_level = 0; // check which node was chosen (0 = first node, then 1 = bottom left, ...)
+                    data.outcome_level = outcome_level;
+                } else {
+                    data.node_type = "chance"
+                    data.dir_to_move = 1; //animate spinner moving right
+                }
+            }
+        }
+
+        var loop_demo_DN1_CN = {
+            timeline: [demo_DN_1_CN],
+            loop_function: function(data) {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.node_type == "sure_outcome") {
+                    alert('You clicked on the reward node instead of the chance node. ' +
+                    'Please try this again, and click on the chance node.')
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+        var demo_DN_2R = { // for demo purposes, always get sent right
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                var {D1_bot, C1_top, C1_bot, D2R_top} = lineto_coords
+                var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top)}
+
+                drawDT_CI(canvas=c, OVs=example_OVs, trial_num=trial_num, scale=scale_amount, transcoords=[-130,0], line_coords = line_coords, debug=debug)
+            },
+            canvas_size: canvas_size, 
+            prompt: `<p> Now you have made it to one of the bottom decision nodes, D3.
+                            Here, you can choose between two different chance nodes,
+                            which offer different rewards. </p>
+                    <p> <strong> For this example, select the <span style="color:GoldenRod;">
+                            Left chance node </span> to flip another coin and receive a chance reward. </strong> </p>
+                `,
+            button_html: function(data) {
+                var move_y = (y_end) * scale_amount + 8 //ON6 is drawn at (y_end+40)*0.8, so we move up 40 (draw from top, not middle) and add 8 for adjustment
+                var chance_x = (x_right - thirdline_x_move + transcoords[0]) * scale_amount
+                var outcome_x = (x_right + thirdline_x_move + transcoords[0]) * scale_amount
+
+                var html = []
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+chance_x+'px;">%choice%</button>');
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:'+move_y+'px; left:'+outcome_x+'px;">%choice%</button>');
+                return html
+            },
+            choices: ['chance', 'outcome'],
+            data: function() {
+                return {block: "demo", type: 'decision', decision_index: '2R', stimulus: example_OVs}
+            },
+            on_load(params){ //allows buttons to be hidden for the first 1200 ms while animation is playing
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+                setTimeout(function() {
+                button.style.visibility = "visible";
+                }, 1200); //possibly reduce to 1000 or less
+            },
+            on_finish: function(data) {
+                //create node type variable as chance or outcome based on choice
+                //note that response corresponds to choice, so 0 = left, 1 = right. Thus 0 = chance, 1 = sure choice
+                if (data.response == 1) {
+                    data.node_type = "sure_outcome"
+                    var outcome_level = 6 // check which node was chosen (0 = first node, then 1 = bottom left, ...)
+                    data.outcome_level = outcome_level
+                } else {
+                    data.node_type = "CRL"
+                    data.dir_to_move = 1; //always move right for demo; will this inflate confidence moving into task?
+                    var outcome_level = 5
+                    data.outcome_level = outcome_level
+                }
+            }
+        }
+
+        var loop_demo_DN2 = {
+            timeline: [demo_DN_2R],
+            loop_function: function(data) {
+                var data = jsPsych.data.get().last(1).values()[0]
+                if (data.node_type == "sure_outcome") {
+                    alert('You clicked on the right chance node instead of the left chance node. ' +
+                    'Please try this again, and click on the LEFT chance node.')
+                    return true
+                } else {
+                    return false
+                }
+            }
+        }
+
+        var demo_reward_2 = { // reward screen for showing points earned and total points, before continuing to next tree
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var msg = `
+                <p> You won ${example_OVs[6]} points! </p>
+                <p> Note that you could have also won ${example_OVs[5]} points, which is somewhat less than
+                    the ${example_OVs[7]} points you could have at least received from the other chance node. </P>
+                <p> In the actual experiment, you will have to decide what chances you would like to take. </p>
+
+                <p id="footer"> Press any key to continue. </p>
+            `
+            return msg
+            },
+            post_trial_gap: 0
+        }
+
+        var demo_optional_repeat = {//provide subjects with option to repeat the demo if needed.
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var msg = `
+                <p> This concludes the demo portion of this experiment. </p>
+                <p> You will now complete <strong>two</strong> practice rounds before moving onto the main experiment. 
+                    These will consist of trees which look like the ones you saw in the demo. </p>
+                <p> The decisions you make will be completely up to you, but remember: 
+                    <strong> try to earn as many points as you can. </strong> </p>
+                <p style="margin-bottom:50px;"> <strong> The points earned in the practice section will not be recorded
+                    for the actual experiment. This is just for you to practice. </strong> </p>
+                <p> <strong>Bonus:</strong> at the end of the experiment, we will randomly select a
+                    tree and give you a bonus payment based on the points you earned from that tree. 
+                    This bonus will be between $1 and $5.
+                <p> If you would like to run through the instructions and practice one more time, 
+                    press <strong> 'r' to repeat them. </strong> You may also ask the RA if you 
+                    have additional questions. If you are ready to continue,
+                    press the <strong> spacebar to continue </strong> to the practice.
+
+                <p id="footer"> Press 'r' to repeat the demo, or spacebar to continue to the practice. </p>
+            `
+            return msg
+            },
+            choices: [' ', 'r'],
+            post_trial_gap: 0, //also: ask RA if have additional questions
+            on_finish: function(data) {
+                if (data.response == ' ') {
+                    //progress = 0.10
+                }
+            }
+        }
+
+        var practice_intro = {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var stimulus = `
+                    <h1 style="font-size:60px; text-align:center"> Practice </h1>
+                    <p id="footer">Press any key to continue.</p>
+                    `
+                return stimulus
+            }
+        }
+
+        var practice_optional_repeat = {//provide subjects with option to repeat the demo if needed.
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var msg = `
+                <p> This concludes the practice portion of this experiment. </p>
+                <p> You will now move onto the real experiment, in which you will see a number of trees that 
+                    look like the ones you just worked with. There will be 3 blocks of trials, and you will be given
+                    time to take an optional break after each block. </p>
+                <p> If you would like to try the practice again, 
+                    press <strong> 'r' to repeat them. </strong> You may also ask the RA if you 
+                    have additional questions. If you are ready to continue,
+                    press the <strong> spacebar to continue </strong> to the main experiment.
+
+                <p id="footer"> Press 'r' to repeat the practice, or spacebar to continue to the experiment. </p>
+            `
+            return msg
+            },
+            choices: [' ', 'r'],
+            post_trial_gap: 0, //also: ask RA if have additional questions
+            on_finish: function(data) {
+                if (data.response == ' ') {
+                    //progress = 0.15
+                }
+            }
+        }
+
+
+        /// Push timeline variables
+
+        // enable full screen
+        /*
+        timeline.push({
+        type: jsPsychFullscreen,
+        fullscreen_mode: true
+        });
+        */
+
+        timeline.push(confirm_fullscreen) //confirm_load and fullscreen in 1 screen
+        //timeline.push(confirm_load)
+
+        // create timeline for whole demo
+        var demo = {
+            timeline: [intro_instructions, demo_intro, loop_demo_DN_ON, 
+                        final_outcome_trial, demo_reward_1, 
+                        loop_demo_DN1_CN, intertrial_C1, coinflip_trial, 
+                        loop_demo_DN2, intertrial_2RL, coinflip_trial,
+                        final_outcome_trial, demo_reward_2, demo_optional_repeat],
+            timeline_variables: demo_stim,
+            loop_function: function(data) {
+                var repeat_choice = jsPsych.data.get().last(1).values()[0].response
+                if (repeat_choice == 'r') { //repeat
+                    console.log('demo_loop')
+                    return true
+                } else if (repeat_choice == '') {
+                    return false
+                }
+            },
+            on_timeline_finish: function() {
+                console.log("Finish Demo")
+                //jsPsych.setProgressBar(progress)
+            }
+        }
+
+        var practice_loop = {
+            timeline: [decision_trial_1, conditional_decision_2L, conditional_decision_2R,
+                        final_outcome_trial, reward_screen],
+            timeline_variables: practice_stim,
+            randomize_order: false,
+        }
+
+        var practice_whole = {
+            timeline: [practice_intro, practice_loop, practice_optional_repeat],
+            loop_function: function(data) {
+                var repeat_choice = jsPsych.data.get().last(1).values()[0].response
+                if (repeat_choice == 'r') { //repeat
+                    console.log(practice_loop)
+                    block_num -= 1;
+                    return true
+                } else if (repeat_choice == ' ') {
+                    return false
+                }
+            },
+            on_timeline_start: function() {
+                block_num = '020'
+                trial_num = 1 // reset trial number (not sure if needed, but just in case)
+            },
+            on_timeline_finish: function() {
+                console.log("Finish Practice")
+                running_total = 0 // reset running total
+                trial_num = 1 // reset trial number
+                block_num = 1 // change block number to integer (1, counting up for future blocks)
+
+                var outcome_data = jsPsych.data.get().filter({type: 'final_outcome'})
+                outcome_data.addToAll({practice: true}) //assign old outcome data as practice before continuing
+                // check to ensure this doesn't update future data too; seems to be working properly currently
+                //jsPsych.setProgressBar(progress)
+            }
+        }
+
+        if (skip_practice == false) {
+            block_num = "00" //starting block number (first block is block 1, but practice/demo is block 0)
+            timeline.push(consent_form_loop)
+            timeline.push(welcome_trial);
+            timeline.push(demo)
+            timeline.push(practice_whole)
+        } else {
+            block_num = 1
+        }
+
+
+        var trial_loop = {
+            timeline: [decision_trial_1, conditional_decision_2L, conditional_decision_2R,
+                        final_outcome_trial, reward_screen],
+            timeline_variables: subj_stim, //evaluates the string corresponding to the subject number node list; CURRENTLY NOT UPDATING
+            randomize_order: false,
+        }
+
+
+        var block_loop = {
+            timeline: [block_start, trial_loop, conditional_break_trial],
+            randomize_order: false,
+            on_timeline_finish: function() {
+                block_num += 1
+                //progress += 0.25;
+                //jsPsych.setProgressBar(progress)
+            },
+            repetitions: n_blocks
+        }
+        timeline.push(block_loop)
+
+
+        //post-experiment stuff:
+        
+        var end_survey = { //end survey to collect subject thoughts. May not need if we survey this in person
+            type: jsPsychSurveyText,
+            preamble: `<p style="color:blue">Thank you for taking the time to complete this experiment!
+            Below you will find 4 questions. After answering all questions, you may press "enter"
+            or click on the continue button to receive your bonus and end the experiment. </p>
+            <p style="color:blue"> Please each question answer honestly; <strong>your answers will not impact your credit for this experiment.</strong> Have a nice day! </p>
+            `,
+            questions: [
+                {prompt: '<strong>What do you think this experiment was about? </strong>', name:'about', rows: 3, required: true},
+                {prompt: '<strong>What strategies did you use for selecting nodes during the experiment?</strong>', name:'strategy', rows: 3, required: true},
+                {prompt: '<strong>(NOT REQUIRED) Were there any bugs, errors, glitches, or other strange things you encountered during the experiment?</strong>', name: 'bugs', rows: 3},
+                {prompt: '<strong>(NOT REQUIRED) Do you have any comments, concerns, or suggestions for us?</strong>', name: 'comments', rows: 3}
+            ],
+            data: {task: 'survey'}
+        }
+        timeline.push(end_survey)
+
+        
+        var bonus_payment_notification = {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var stim = `
+                <p> Congratulations on making it to the end of this study! You will now receive your bonus! </p>
+                <p> On the next page, you will see a number (1-60) be chosen. This number corresponds to one of
+                    the 60 trees you completed. </p>
+                <p> You will then be shown the tree corresponding to that number, and receive a bonus payment
+                    based on the amount of points you won from that tree. </p>
+                <p id="footer"> Press any spacebar to continue. Good Luck! </p>
+                `
+                return stim
+            },
+            choices: [' ']
+        }
+        timeline.push(bonus_payment_notification)
+
+
+        var bonus_trial_num = 0
+        while (bonus_trial_num == 0) { //ensure number is not 0
+            bonus_trial_num = Math.floor(Math.random()*total_trials);
+        }
+        //var bonus_trial_num = 15
+        var bonus_payment_animation = { //function to get screenshots of individual nodes and test things
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                bonus_trial = bonus_trial_num //can preset this if desired
+                textCycle(canvas=c)
+            },
+            canvas_size: canvas_size,
+            button_html: function(data) { //buttons exist, invisible, to not shift screen
+                var html = []
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:400px;">%choice%</button>'); //choice is probably not needed, but can be useful for ensuring data is collected properly
+                html.push('<button class = "jspsych-btn-DT" style = "position: relative; top:136px; left:656px;">%choice%</button>');
+                return html
+            },
+            choices: ['none', 'none'],
+            on_load(params){
+                var button = document.getElementById("jspsych-canvas-button-response-btngroup");
+                button.style.visibility = "hidden";
+            },
+            trial_duration: 4500,
+        }
+        timeline.push(bonus_payment_animation)
+
+
+        var bonus_tree_presentation = {
+            type: jsPsychCanvasButtonResponse,
+            stimulus: function(c) {
+                // FIRST: find previous trial outcome
+                var data
+                if (bonus_trial_num < 10) { // does not seem to allow for easy filtering by what something *isn't*
+                    data = jsPsych.data.get().filter({type: 'final_outcome', block: 1, trial: bonus_trial_num}).trials[0]
+                } else {
+                    data = jsPsych.data.get().filter({type: 'final_outcome', trial: bonus_trial_num}).trials[0]
+                }
+
+                // SECOND: implement conditionals like final_outcome_trial to recreate tree
+                // Unfortunately, I have to manually code this
+                if (data.outcome_level == 0) {
+                    var {D1_bot, O0_top} = lineto_coords;
+                    var line_coords = {O0: [].concat(D1_bot, O0_top)};
+                } else if (data.outcome_level == 1) {
+                    var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2L_top, C2L_bot, O1_top} = lineto_coords
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top), 
+                                        C2L: [].concat(D2L_bot, C2L_top), O1: [].concat(C2L_bot, O1_top)}
+                } else if (data.outcome_level == 2) {
+                    var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, C2L_top, C2L_bot, O2_top} = lineto_coords
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top), 
+                                        C2L: [].concat(D2L_bot, C2L_top), O2: [].concat(C2L_bot, O2_top)}
+                } else if (data.outcome_level == 3) {
+                    var {D1_bot, C1_top, C1_bot, D2L_top, D2L_bot, O3_top} = lineto_coords
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), D2L: [].concat(C1_bot, D2L_top), 
+                                        O3: [].concat(D2L_bot, O3_top)}
+                } else if (data.outcome_level == 4) {
+                    var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2R_top, C2R_bot, O4_top} = lineto_coords
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top), 
+                                        C2R: [].concat(D2R_bot, C2R_top), O4: [].concat(C2R_bot, O4_top)}
+                } else if (data.outcome_level == 5) {
+                    var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, C2R_top, C2R_bot, O5_top} = lineto_coords
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top), 
+                                        C2R: [].concat(D2R_bot, C2R_top), O5: [].concat(C2R_bot, O5_top)}
+                } else if (data.outcome_level == 6) {
+                    var {D1_bot, C1_top, C1_bot, D2R_top, D2R_bot, O6_top} = lineto_coords
+                    var line_coords = {C1: [].concat(D1_bot, C1_top), D2R: [].concat(C1_bot, D2R_top), 
+                                        O6: [].concat(D2R_bot, O6_top)}
+                }
+
+                // THIRD: Draw static recreation of decision tree using these params
+                var values = data.stimulus
+                drawDT_CI_nodrawlines(canvas=c, OVs=values, trial_num=bonus_trial_num, scale=scale_amount, transcoords=[-130,0], line_coords=line_coords, debug=debug)
+            },
+            canvas_size: canvas_size,
+            prompt: function() {
+                var data
+                if (bonus_trial_num < 10) { // does not seem to allow for easy filtering by what something *isn't*
+                    data = jsPsych.data.get().filter({type: 'final_outcome', block: 1, trial: bonus_trial_num}).trials[0]
+                } else {
+                    data = jsPsych.data.get().filter({type: 'final_outcome', trial: bonus_trial_num}).trials[0]
+                }
+                var payoff = data.payoff
+
+
+                var stim = `
+                <p> This is the tree that has been chosen randomly. You won ${payoff} points from this trial. </p>
+                `
+                return stim
+            },
+            button_html: function() {
+                //just want button near text; probably a simpler way to do this
+                var move_y = (canvas_size[0]/4) * 4.6 //4 (multiple of 1) places nice above prompt, 4.5 RIGHT below, 4.6-4.7 give some spacing
+                var move_x = canvas_size[1]/2
+
+                var html = '<button class = "jspsych-btn" style = "position: relative; top:'+move_y+'px; left:'+move_x+'px;">%choice%</button>'
+                return html
+            },
+            choices: ['Continue']
+        }
+        timeline.push(bonus_tree_presentation)
+
+
+        var bonus_payment_give = {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: function() {
+                var data
+                if (bonus_trial_num < 10) { // does not seem to allow for easy filtering by what something *isn't*
+                    data = jsPsych.data.get().filter({type: 'final_outcome', block: 1, trial: bonus_trial_num}).trials[0]
+                } else {
+                    data = jsPsych.data.get().filter({type: 'final_outcome', trial: bonus_trial_num}).trials[0]
+                }
+                var payoff = data.payoff
+
+                // max payoff = (64 + 20) * 2 * (7/8) = 147
+                // min payoff = (24 - 20) * 2 * (1/8) = 1
+                // thus, on a linear scale, our bonus reward is: (points / (147-1+1)) * 5
+                // rounded to the nearest integer, our bonus is:
+                var bonus_reward = Math.round((payoff / 147) * 5)
+
+                var stim = `
+                <p style="margin-bottom:75px"> Because you won ${payoff} points in trial ${bonus_trial_num}, 
+                    you will receive a bonus payment of: </p>
+                <h1 style="font-size:40px; text-align:center; margin-bottom:75px"> $${bonus_reward} </h1>
+                <p> Please notify the RA that you are finished with the experiment. Thank you for participating! </p>
+                `
+                return stim
+            },
+            choices: ['o'], //Jonathan's suggestion: key only the RA knows to close the experiment
+            data: function() { //need to re-specify the data, but can't do outside function as we need to wait until end of experiment
+                var data
+                if (bonus_trial_num < 10) { // does not seem to allow for easy filtering by what something *isn't*
+                    data = jsPsych.data.get().filter({type: 'final_outcome', block: 1, trial: bonus_trial_num}).trials[0]
+                } else {
+                    data = jsPsych.data.get().filter({type: 'final_outcome', trial: bonus_trial_num}).trials[0]
+                }
+                var payoff = data.payoff
+                var bonus_reward = Math.round((payoff / 147) * 5)
+
+                return {type: 'bonus', payoff: payoff, bonus_reward: bonus_reward}
+            }
+        }
+        timeline.push(bonus_payment_give)
+        
+
+        jsPsych.data.addProperties({
+            sona_id: sona_id,
+            subj_num: subj_num
+            //subject_id: subject_id,
+            //study_id: study_id,
+            //session_id: session_id,
+        });
+
+        //could also have demographics right before this
+        var performance_results = {
+
+        }
+
+        jsPsych.run(timeline);
+    </script>
+</html>

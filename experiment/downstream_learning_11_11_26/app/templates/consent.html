@@ -1,0 +1,92 @@
+<!doctype html>
+<!--
+The consent.html displays the text of an IRB-approved consent form.
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Experiment - Informed Consent Form</title>
+  <link rel="stylesheet" href="/static/css/tacit-css.min.css"/>
+</head>
+<body>
+
+  <!-- Study headers -->
+  <h1>CONSENT FORM</h1>
+
+  <hr>
+  <p>
+    <b>TITLE OF RESEARCH:</b> Word Memorization and Recall
+    <br>
+    <b>PRINCIPAL INVESTIGATOR</b>: Marcelo G. Mattar, Ph.D.
+    <br>
+    <b>PRINCIPAL INVESTIGATOR’S DEPARTMENT</b>: Department of Cognitive Science, University of California - San Diego (UCSD)
+  </p>
+  <hr>
+
+  <p>
+    You are being invited to participate in a research study titled <strong>Word Memorization and Recall</strong>. 
+    This study is being done by Marcelo G. Mattar from the University of California - San Diego (UCSD). 
+    You were selected to participate in this study because you are an adult (ages 18 and older) with normal or corrected-to-normal color vision.  
+  </p>
+
+  <p>
+    The goals of this research study are to understand: 
+      (i) how humans understand and encode different objects in their memory; and 
+      (ii) how humans utilize such encoding to recall objects when prompted to do so. 
+    If you agree to take part in this study, you will be presented repeatedly with written words on your computer screen and asked to make decisions or responses using button-presses. 
+    At the conclusion of the experiment, you will receive monetary compensation, which may be determined in part by the decisions you make during the task. 
+    Your total expected time commitment for this study is <font style="color:red">30 minutes</font>.  </p>
+
+  <p>
+    There are no direct benefits to you from this research. The investigator(s), however, may learn more about learning and decision making.
+  </p>
+
+  <p>
+    There are minimal risks associated with this research study, including boredom and fatigue, and the potential risk for the loss of confidentiality. 
+    Research records will be kept confidential to the extent allowed by law and may be reviewed by the UCSD Institutional Review Board and the National Institutes of Health. 
+    Your responses will be kept private, and we will not record any information that will make it possible to identify you in any report we might publish. 
+    Research records will be stored securely in password-protected computers and never in conjunction with any personally identifying information. 
+    The research team will be the only party that will have access to your data.
+  </p>
+
+  <p>
+    Your participation in this study is completely voluntary and you can withdraw at any time by simply exiting the survey. 
+    Choosing not to participate or withdrawing will result in no penalty or loss of benefits to which you are entitled. 
+    You are free to skip any question that you choose. 
+  </p>
+
+  <p>
+    By clicking "I agree" below you are indicating that <strong>you are at least 18 years old, have read this consent form, and agree to participate in this research study</strong>. Please print a copy of this page for your records.
+  </p>
+
+  <center>
+    <form method="post">
+
+      <!-- <div class="recontact">
+        <p>Would you like to be re-contacted for future studies?</p>
+        <p>
+          <input type="radio" name="future_contact" value="Yes">Yes
+          <input type="radio" name="future_contact" value="No">No
+        </p>
+      </div> -->
+
+      <button type="submit" name="subj_consent" value=1>I agree</button>
+      <button type="submit" name="subj_consent" value=0>I do not agree</button>
+
+    </form>
+  </center>
+
+</body>
+<style>
+.recontact {
+  opacity: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 0;
+  width: 0;
+  z-index: -1;
+}
+</style>
+</html>
