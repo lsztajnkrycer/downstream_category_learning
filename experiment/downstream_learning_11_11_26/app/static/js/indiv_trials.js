@@ -175,13 +175,13 @@ in the traditional sense
 
 var practice_loop = {
     timeline: [interaction_trial, feedback_trial],
-    timeline_variables: debug_practice, //figure this out
+    timeline_variables: practice, //figure this out
     randomize_order: false
 }
 
 var test_loop = {
     timeline: [test_trial], // no more recognition trials
-    timeline_variables: debug_test,
+    timeline_variables: test,
     randomize_order: false
 }
 
